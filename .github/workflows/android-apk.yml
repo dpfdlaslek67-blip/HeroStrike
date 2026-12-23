@@ -1,0 +1,35 @@
+name: Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build HeroStrike APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Android APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          targetPlatform: Android
+          unityVersion: 6000.0.30f1
+          buildName: HeroStrike
+          buildsPath: build
+          buildMethod: HeroStrikeSceneSetup.BuildAndroid
+          androidAppBundle: false
+          customParameters: -quit
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HeroStrike-Android-APK
+          path: build/Android/HeroStrike.apk
+          if-no-files-found: error
+          retention-days: 14
