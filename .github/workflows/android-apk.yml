@@ -13,7 +13,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check Unity Personal license
+        if: ${{ secrets.UNITY_LICENSE == '' }}
+        run: |
+          echo "UNITY_LICENSE secret is missing. Add your Unity Personal license file as a GitHub Actions secret named UNITY_LICENSE."
+          exit 1
+
       - name: Build Android APK
+        if: ${{ secrets.UNITY_LICENSE != '' }}
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -23,13 +30,12 @@ jobs:
           buildName: HeroStrike
           buildsPath: build
           buildMethod: HeroStrikeSceneSetup.BuildAndroid
-          androidAppBundle: false
           customParameters: -quit
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: HeroStrike-Android-APK
-          path: build/Android/HeroStrike.apk
+          path: Build/HeroStrike.apk
           if-no-files-found: error
           retention-days: 14
