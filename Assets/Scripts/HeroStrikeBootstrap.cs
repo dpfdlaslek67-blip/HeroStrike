@@ -13,7 +13,6 @@ public class HeroStrikeBootstrap : MonoBehaviour
     int lookFinger = -1;
     Text status;
     Text message;
-    Button fireButton;
 
     void Start()
     {
@@ -74,11 +73,9 @@ public class HeroStrikeBootstrap : MonoBehaviour
         canvasObj.GetComponent<CanvasScaler>().referenceResolution = new Vector2(1920, 1080);
         canvasObj.AddComponent<GraphicRaycaster>();
         if (FindObjectOfType<EventSystem>() == null)
-        {
             new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-        }
 
-        status = MakeText(canvas.transform, "", 25, new Vector2(.5f,.94f), new Vector2(900,60));
+        status = MakeText(canvas.transform, "", 25, new Vector2(.5f,.94f), new Vector2(1100,60));
         status.alignment = TextAnchor.MiddleCenter;
         message = MakeText(canvas.transform, "", 24, new Vector2(.5f,.83f), new Vector2(700,50));
         message.alignment = TextAnchor.MiddleCenter;
@@ -123,7 +120,8 @@ public class HeroStrikeBootstrap : MonoBehaviour
     void RefreshHud()
     {
         if (status == null || assault == null) return;
-        status.text = "ASSAULT  |  HP 100  |  AMMO " + assault.Ammo + "/" + assault.ReserveAmmo +
+        status.text = "ASSAULT  |  HP " + assault.Health.ToString("0") +
+            "  |  AMMO " + assault.Ammo + "/" + assault.ReserveAmmo +
             "  |  DASH " + (assault.DashReadyIn <= 0 ? "READY" : assault.DashReadyIn.ToString("0.0") + "s") +
             "  |  PULSE " + (assault.GrenadeReadyIn <= 0 ? "READY" : assault.GrenadeReadyIn.ToString("0.0") + "s");
     }
