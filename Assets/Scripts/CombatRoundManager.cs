@@ -10,6 +10,7 @@ public class CombatRoundManager : MonoBehaviour
     GameObject defeatPanel;
     float nextRespawn;
     bool defeatShown;
+    bool waitingForWave;
 
     public void Initialize(CharacterController playerController, AssaultHeroController heroController)
     {
@@ -37,9 +38,13 @@ public class CombatRoundManager : MonoBehaviour
 
         if (defeatShown) return;
 
-        if (bots.Length == 0 && Time.time >= nextRespawn)
+        if (bots.Length == 0 && !waitingForWave)
         {
+            waitingForWave = true;
             nextRespawn = Time.time + 3f;
+        }
+        else if (bots.Length == 0 && waitingForWave && Time.time >= nextRespawn)
+        {
             SpawnBots();
         }
     }
@@ -120,6 +125,6 @@ public class CombatRoundManager : MonoBehaviour
             bot.GetComponent<Renderer>().material.color = new Color(.1f, .65f, .85f);
             bot.AddComponent<TrainingBot>();
         }
-        nextRespawn = float.MaxValue;
+        waitingForWave = false;
     }
 }
