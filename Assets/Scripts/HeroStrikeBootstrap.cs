@@ -23,6 +23,7 @@ public class HeroStrikeBootstrap : MonoBehaviour
         assault.OnStatsChanged += RefreshHud;
         assault.OnCombatMessage += ShowMessage;
         BuildUI();
+        gameObject.AddComponent<CombatRoundManager>().Initialize(player, assault);
         RefreshHud();
     }
 
@@ -137,6 +138,12 @@ public class HeroStrikeBootstrap : MonoBehaviour
 
     void Update()
     {
+        if (assault != null && assault.Health <= 0f)
+        {
+            moveInput = Vector2.zero;
+            lookInput = Vector2.zero;
+            return;
+        }
         ReadTouch();
 #if UNITY_EDITOR || UNITY_STANDALONE
         moveInput = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
