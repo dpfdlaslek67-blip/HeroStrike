@@ -2,6 +2,8 @@ using UnityEngine;
 
 public class TrainingBot : MonoBehaviour
 {
+    public static bool CombatActive;
+
     public float maxHealth = 100f;
     public float moveSpeed = 2.1f;
     public float detectionRange = 18f;
@@ -30,7 +32,7 @@ public class TrainingBot : MonoBehaviour
 
     void Update()
     {
-        if (dead) return;
+        if (!CombatActive || dead) return;
         if (target == null) target = FindObjectOfType<AssaultHeroController>();
         if (target == null) return;
 
