@@ -6,13 +6,13 @@ public class HeroStrikeBootstrap : MonoBehaviour
 {
     CharacterController player;
     Camera cam;
+    AssaultHeroController assault;
     float yaw, pitch;
-    float health = 100f;
-    float fireCooldown;
     Vector2 moveInput;
     Vector2 lookInput;
     int lookFinger = -1;
     Text status;
+    Text message;
     Button fireButton;
 
     void Start()
@@ -20,7 +20,11 @@ public class HeroStrikeBootstrap : MonoBehaviour
         Application.targetFrameRate = 60;
         BuildArena();
         BuildPlayer();
+        assault = player.gameObject.AddComponent<AssaultHeroController>();
+        assault.OnStatsChanged += RefreshHud;
+        assault.OnCombatMessage += ShowMessage;
         BuildUI();
+        RefreshHud();
     }
 
     void BuildArena()
@@ -28,12 +32,13 @@ public class HeroStrikeBootstrap : MonoBehaviour
         RenderSettings.ambientLight = new Color(.55f, .58f, .65f);
         var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
         floor.name = "Arena Floor";
-        floor.transform.position = new Vector3(0, -0.5f, 0);
+        floor.transform.position = new Vector3(0, -.5f, 0);
         floor.transform.localScale = new Vector3(36, 1, 36);
         floor.GetComponent<Renderer>().material.color = new Color(.18f, .22f, .25f);
         for (int i = 0; i < 8; i++)
         {
             var cover = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cover.name = "Cover " + i;
             cover.transform.position = new Vector3((i % 4) * 7 - 10, 1, (i / 4) * 9 - 4);
             cover.transform.localScale = new Vector3(2.5f, 2, 2.5f);
             cover.GetComponent<Renderer>().material.color = new Color(.28f, .34f, .39f);
@@ -46,7 +51,7 @@ public class HeroStrikeBootstrap : MonoBehaviour
 
     void BuildPlayer()
     {
-        var root = new GameObject("Player");
+        var root = new GameObject("Player - Assault");
         root.transform.position = new Vector3(0, 1, -10);
         player = root.AddComponent<CharacterController>();
         player.height = 1.8f;
@@ -66,22 +71,37 @@ public class HeroStrikeBootstrap : MonoBehaviour
         var canvas = canvasObj.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvasObj.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        canvasObj.GetComponent<CanvasScaler>().referenceResolution = new Vector2(1920, 1080);
         canvasObj.AddComponent<GraphicRaycaster>();
-        new GameObject("EventSystem").AddComponent<EventSystem>();
-        new GameObject("InputModule").AddComponent<StandaloneInputModule>();
+        if (FindObjectOfType<EventSystem>() == null)
+        {
+            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+        }
 
-        status = MakeText(canvas.transform, "HERO STRIKE  |  HP 100  |  ELIMS 0", 22, new Vector2(.5f,.94f), new Vector2(650,55));
+        status = MakeText(canvas.transform, "", 25, new Vector2(.5f,.94f), new Vector2(900,60));
         status.alignment = TextAnchor.MiddleCenter;
-        var fire = new GameObject("FIRE");
-        fire.transform.SetParent(canvas.transform, false);
-        var image = fire.AddComponent<Image>();
-        image.color = new Color(.85f,.22f,.15f,.85f);
-        var rect = fire.GetComponent<RectTransform>();
-        rect.anchorMin = rect.anchorMax = new Vector2(.86f,.18f);
-        rect.sizeDelta = new Vector2(130,90);
-        fireButton = fire.AddComponent<Button>();
-        fireButton.onClick.AddListener(Fire);
-        var label = MakeText(fire.transform, "FIRE", 24, new Vector2(.5f,.5f), new Vector2(130,90));
+        message = MakeText(canvas.transform, "", 24, new Vector2(.5f,.83f), new Vector2(700,50));
+        message.alignment = TextAnchor.MiddleCenter;
+
+        MakeButton(canvas.transform, "FIRE", new Vector2(.88f,.20f), new Vector2(150,110), new Color(.82f,.18f,.12f,.9f), assault.Shoot == null ? null : (UnityEngine.Events.UnityAction)(() => assault.Shoot(cam)));
+        MakeButton(canvas.transform, "DASH", new Vector2(.72f,.18f), new Vector2(125,85), new Color(.12f,.42f,.78f,.9f), () => assault.Dash(player, player.transform));
+        MakeButton(canvas.transform, "PULSE", new Vector2(.88f,.38f), new Vector2(135,80), new Color(.55f,.25f,.75f,.9f), () => assault.ThrowPulseGrenade(cam.transform));
+        MakeButton(canvas.transform, "RELOAD", new Vector2(.72f,.37f), new Vector2(125,80), new Color(.22f,.30f,.35f,.9f), assault.Reload);
+    }
+
+    void MakeButton(Transform parent, string title, Vector2 anchor, Vector2 size, Color color, UnityEngine.Events.UnityAction action)
+    {
+        var obj = new GameObject(title);
+        obj.transform.SetParent(parent, false);
+        obj.AddComponent<CanvasRenderer>();
+        var image = obj.AddComponent<Image>();
+        image.color = color;
+        var rect = obj.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = anchor;
+        rect.sizeDelta = size;
+        var button = obj.AddComponent<Button>();
+        button.onClick.AddListener(action);
+        var label = MakeText(obj.transform, title, 22, new Vector2(.5f,.5f), size);
         label.alignment = TextAnchor.MiddleCenter;
     }
 
@@ -90,12 +110,32 @@ public class HeroStrikeBootstrap : MonoBehaviour
         var obj = new GameObject("Label");
         obj.transform.SetParent(parent, false);
         var t = obj.AddComponent<Text>();
-        t.text = value; t.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        t.fontSize = size; t.color = Color.white;
+        t.text = value;
+        t.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        t.fontSize = size;
+        t.color = Color.white;
         var r = obj.GetComponent<RectTransform>();
-        r.anchorMin = r.anchorMax = anchor; r.sizeDelta = dimensions;
+        r.anchorMin = r.anchorMax = anchor;
+        r.sizeDelta = dimensions;
         return t;
     }
+
+    void RefreshHud()
+    {
+        if (status == null || assault == null) return;
+        status.text = "ASSAULT  |  HP 100  |  AMMO " + assault.Ammo + "/" + assault.ReserveAmmo +
+            "  |  DASH " + (assault.DashReadyIn <= 0 ? "READY" : assault.DashReadyIn.ToString("0.0") + "s") +
+            "  |  PULSE " + (assault.GrenadeReadyIn <= 0 ? "READY" : assault.GrenadeReadyIn.ToString("0.0") + "s");
+    }
+
+    void ShowMessage(string value)
+    {
+        if (message != null) message.text = value;
+        CancelInvoke(nameof(ClearMessage));
+        Invoke(nameof(ClearMessage), 1.4f);
+    }
+
+    void ClearMessage() { if (message != null) message.text = ""; }
 
     void Update()
     {
@@ -103,7 +143,10 @@ public class HeroStrikeBootstrap : MonoBehaviour
 #if UNITY_EDITOR || UNITY_STANDALONE
         moveInput = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
         if (Input.GetMouseButton(1)) lookInput = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 5f;
-        if (Input.GetMouseButtonDown(0)) Fire();
+        if (Input.GetMouseButtonDown(0)) assault.Shoot(cam);
+        if (Input.GetKeyDown(KeyCode.R)) assault.Reload();
+        if (Input.GetKeyDown(KeyCode.LeftShift)) assault.Dash(player, player.transform);
+        if (Input.GetKeyDown(KeyCode.Q)) assault.ThrowPulseGrenade(cam.transform);
 #endif
         yaw += lookInput.x * 2.2f;
         pitch = Mathf.Clamp(pitch - lookInput.y * 2.2f, -75, 75);
@@ -113,7 +156,7 @@ public class HeroStrikeBootstrap : MonoBehaviour
         if (move.sqrMagnitude > 1) move.Normalize();
         player.Move((move * 5.5f + Vector3.down * 8f) * Time.deltaTime);
         lookInput = Vector2.zero;
-        fireCooldown -= Time.deltaTime;
+        RefreshHud();
     }
 
     void ReadTouch()
@@ -127,7 +170,7 @@ public class HeroStrikeBootstrap : MonoBehaviour
                 Vector2 center = new Vector2(Screen.width*.19f, Screen.height*.2f);
                 moveInput = Vector2.ClampMagnitude((touch.position-center)/95f,1);
             }
-            else
+            else if (touch.position.y < Screen.height * .58f)
             {
                 if (touch.phase == TouchPhase.Began) lookFinger = touch.fingerId;
                 if (touch.fingerId == lookFinger && touch.phase == TouchPhase.Moved)
@@ -135,17 +178,5 @@ public class HeroStrikeBootstrap : MonoBehaviour
                 if (touch.phase == TouchPhase.Ended && touch.fingerId == lookFinger) lookFinger = -1;
             }
         }
-    }
-
-    void Fire()
-    {
-        if (fireCooldown > 0) return;
-        fireCooldown = .22f;
-        if (Physics.Raycast(cam.transform.position, cam.transform.forward, out RaycastHit hit, 60f))
-        {
-            var target = hit.collider.GetComponent<TrainingBot>();
-            if (target) target.Hit();
-        }
-        if (status) status.text = "HERO STRIKE  |  HP " + Mathf.RoundToInt(health) + "  |  FIRE";
     }
 }
