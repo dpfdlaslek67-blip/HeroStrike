@@ -83,7 +83,7 @@ public class HeroStrikeBootstrap : MonoBehaviour
         message = MakeText(canvas.transform, "", 24, new Vector2(.5f,.83f), new Vector2(700,50));
         message.alignment = TextAnchor.MiddleCenter;
 
-        MakeButton(canvas.transform, "FIRE", new Vector2(.88f,.20f), new Vector2(150,110), new Color(.82f,.18f,.12f,.9f), assault.Shoot == null ? null : (UnityEngine.Events.UnityAction)(() => assault.Shoot(cam)));
+        MakeButton(canvas.transform, "FIRE", new Vector2(.88f,.20f), new Vector2(150,110), new Color(.82f,.18f,.12f,.9f), () => assault.Shoot(cam));
         MakeButton(canvas.transform, "DASH", new Vector2(.72f,.18f), new Vector2(125,85), new Color(.12f,.42f,.78f,.9f), () => assault.Dash(player, player.transform));
         MakeButton(canvas.transform, "PULSE", new Vector2(.88f,.38f), new Vector2(135,80), new Color(.55f,.25f,.75f,.9f), () => assault.ThrowPulseGrenade(cam.transform));
         MakeButton(canvas.transform, "RELOAD", new Vector2(.72f,.37f), new Vector2(125,80), new Color(.22f,.30f,.35f,.9f), assault.Reload);
