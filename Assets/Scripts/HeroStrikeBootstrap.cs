@@ -7,22 +7,28 @@ public class HeroStrikeBootstrap : MonoBehaviour
     CharacterController player;
     Camera cam;
     AssaultHeroController assault;
-    float yaw, pitch;
+    float yaw, pitch, verticalVelocity;
     Vector2 moveInput;
     Vector2 lookInput;
     int lookFinger = -1;
     Text status;
     Text message;
+    GameObject landingPanel;
+    Vector3 spawnPosition;
+    bool gameStarted;
 
     void Start()
     {
         Application.targetFrameRate = 60;
+        TrainingBot.CombatActive = false;
         BuildArena();
         BuildPlayer();
+        spawnPosition = player.transform.position;
         assault = player.gameObject.AddComponent<AssaultHeroController>();
         assault.OnStatsChanged += RefreshHud;
         assault.OnCombatMessage += ShowMessage;
         BuildUI();
+        BuildLandingScreen();
         gameObject.AddComponent<CombatRoundManager>().Initialize(player, assault);
         RefreshHud();
     }
@@ -52,13 +58,17 @@ public class HeroStrikeBootstrap : MonoBehaviour
     void BuildPlayer()
     {
         var root = new GameObject("Player - Assault");
-        root.transform.position = new Vector3(0, 1, -10);
+        root.transform.position = new Vector3(0, .05f, -10);
         player = root.AddComponent<CharacterController>();
         player.height = 1.8f;
         player.radius = .35f;
+        player.center = new Vector3(0, .9f, 0);
+        player.skinWidth = .08f;
+        player.stepOffset = .3f;
+        player.minMoveDistance = 0f;
         var eye = new GameObject("Player Camera");
         eye.transform.SetParent(root.transform);
-        eye.transform.localPosition = new Vector3(0, .65f, 0);
+        eye.transform.localPosition = new Vector3(0, 1.58f, 0);
         cam = eye.AddComponent<Camera>();
         cam.fieldOfView = 78;
         cam.tag = "MainCamera";
@@ -81,10 +91,53 @@ public class HeroStrikeBootstrap : MonoBehaviour
         message = MakeText(canvas.transform, "", 24, new Vector2(.5f,.83f), new Vector2(700,50));
         message.alignment = TextAnchor.MiddleCenter;
 
-        MakeButton(canvas.transform, "FIRE", new Vector2(.88f,.20f), new Vector2(150,110), new Color(.82f,.18f,.12f,.9f), () => assault.Shoot(cam));
-        MakeButton(canvas.transform, "DASH", new Vector2(.72f,.18f), new Vector2(125,85), new Color(.12f,.42f,.78f,.9f), () => assault.Dash(player, player.transform));
-        MakeButton(canvas.transform, "PULSE", new Vector2(.88f,.38f), new Vector2(135,80), new Color(.55f,.25f,.75f,.9f), () => assault.ThrowPulseGrenade(cam.transform));
-        MakeButton(canvas.transform, "RELOAD", new Vector2(.72f,.37f), new Vector2(125,80), new Color(.22f,.30f,.35f,.9f), assault.Reload);
+        MakeButton(canvas.transform, "FIRE", new Vector2(.88f,.20f), new Vector2(150,110), new Color(.82f,.18f,.12f,.9f), () => { if (gameStarted) assault.Shoot(cam); });
+        MakeButton(canvas.transform, "DASH", new Vector2(.72f,.18f), new Vector2(125,85), new Color(.12f,.42f,.78f,.9f), () => { if (gameStarted) assault.Dash(player, player.transform); });
+        MakeButton(canvas.transform, "PULSE", new Vector2(.88f,.38f), new Vector2(135,80), new Color(.55f,.25f,.75f,.9f), () => { if (gameStarted) assault.ThrowPulseGrenade(cam.transform); });
+        MakeButton(canvas.transform, "RELOAD", new Vector2(.72f,.37f), new Vector2(125,80), new Color(.22f,.30f,.35f,.9f), () => { if (gameStarted) assault.Reload(); });
+    }
+
+    void BuildLandingScreen()
+    {
+        Canvas canvas = GameObject.Find("HUD").GetComponent<Canvas>();
+        landingPanel = new GameObject("Landing Screen");
+        landingPanel.transform.SetParent(canvas.transform, false);
+        Image backdrop = landingPanel.AddComponent<Image>();
+        backdrop.color = new Color(.015f, .025f, .045f, .96f);
+        RectTransform panelRect = landingPanel.GetComponent<RectTransform>();
+        panelRect.anchorMin = Vector2.zero;
+        panelRect.anchorMax = Vector2.one;
+        panelRect.offsetMin = Vector2.zero;
+        panelRect.offsetMax = Vector2.zero;
+
+        Text logo = MakeText(landingPanel.transform, "HERO STRIKE", 76,
+            new Vector2(.5f, .64f), new Vector2(1100, 130));
+        logo.alignment = TextAnchor.MiddleCenter;
+        logo.fontStyle = FontStyle.Bold;
+        logo.color = new Color(.35f, .82f, 1f);
+
+        Text tagline = MakeText(landingPanel.transform, "ENTER THE ARENA  •  TAKE YOUR SHOT", 25,
+            new Vector2(.5f, .53f), new Vector2(1000, 60));
+        tagline.alignment = TextAnchor.MiddleCenter;
+        tagline.color = new Color(.78f, .84f, .92f);
+
+        MakeButton(landingPanel.transform, "TAP TO START",
+            new Vector2(.5f, .34f), new Vector2(440, 105),
+            new Color(.08f, .48f, .78f, 1f), StartGame);
+
+        Text hint = MakeText(landingPanel.transform, "화면을 눌러 전투를 시작하세요",
+            22, new Vector2(.5f, .22f), new Vector2(850, 55));
+        hint.alignment = TextAnchor.MiddleCenter;
+        hint.color = new Color(.68f, .74f, .82f);
+    }
+
+    void StartGame()
+    {
+        if (gameStarted) return;
+        gameStarted = true;
+        TrainingBot.CombatActive = true;
+        if (landingPanel != null) landingPanel.SetActive(false);
+        verticalVelocity = -2f;
     }
 
     void MakeButton(Transform parent, string title, Vector2 anchor, Vector2 size, Color color, UnityEngine.Events.UnityAction action)
@@ -101,6 +154,7 @@ public class HeroStrikeBootstrap : MonoBehaviour
         button.onClick.AddListener(action);
         var label = MakeText(obj.transform, title, 22, new Vector2(.5f,.5f), size);
         label.alignment = TextAnchor.MiddleCenter;
+        label.fontStyle = FontStyle.Bold;
     }
 
     Text MakeText(Transform parent, string value, int size, Vector2 anchor, Vector2 dimensions)
@@ -138,12 +192,17 @@ public class HeroStrikeBootstrap : MonoBehaviour
 
     void Update()
     {
+        if (!gameStarted) return;
         if (assault != null && assault.Health <= 0f)
         {
             moveInput = Vector2.zero;
             lookInput = Vector2.zero;
             return;
         }
+
+        if (player.transform.position.y < -3f)
+            RecoverPlayer();
+
         ReadTouch();
 #if UNITY_EDITOR || UNITY_STANDALONE
         moveInput = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
@@ -157,11 +216,29 @@ public class HeroStrikeBootstrap : MonoBehaviour
         pitch = Mathf.Clamp(pitch - lookInput.y * 2.2f, -75, 75);
         cam.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
         player.transform.rotation = Quaternion.Euler(0, yaw, 0);
+
         Vector3 move = player.transform.right * moveInput.x + player.transform.forward * moveInput.y;
         if (move.sqrMagnitude > 1) move.Normalize();
-        player.Move((move * 5.5f + Vector3.down * 8f) * Time.deltaTime);
+
+        if (player.isGrounded && verticalVelocity < 0f)
+            verticalVelocity = -2f;
+        else
+            verticalVelocity += Physics.gravity.y * Time.deltaTime;
+
+        Vector3 velocity = move * 5.5f;
+        velocity.y = verticalVelocity;
+        player.Move(velocity * Time.deltaTime);
+
         lookInput = Vector2.zero;
         RefreshHud();
+    }
+
+    void RecoverPlayer()
+    {
+        player.enabled = false;
+        player.transform.position = spawnPosition;
+        player.enabled = true;
+        verticalVelocity = -2f;
     }
 
     void ReadTouch()
