@@ -101,9 +101,20 @@ public class AssaultHeroController : MonoBehaviour
         OnStatsChanged?.Invoke();
     }
 
+    public void Respawn()
+    {
+        health = maxHealth;
+        ammo = magazineSize;
+        reserveAmmo = 120;
+        reloading = false;
+        reloadTimer = 0f;
+        OnCombatMessage?.Invoke("전투 복귀!");
+        OnStatsChanged?.Invoke();
+    }
+
     public void Reload()
     {
-        if (reloading || ammo >= magazineSize || reserveAmmo <= 0) return;
+        if (health <= 0f || reloading || ammo >= magazineSize || reserveAmmo <= 0) return;
         reloading = true;
         reloadTimer = reloadDuration;
         OnCombatMessage?.Invoke("재장전 중...");
