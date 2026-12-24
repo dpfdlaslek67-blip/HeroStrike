@@ -16,6 +16,8 @@ public class HeroStrikeBootstrap : MonoBehaviour
     GameObject landingPanel;
     Vector3 spawnPosition;
     bool gameStarted;
+    bool jumpRequested;
+    static Sprite circleButtonSprite;
 
     void Start()
     {
@@ -91,10 +93,15 @@ public class HeroStrikeBootstrap : MonoBehaviour
         message = MakeText(canvas.transform, "", 24, new Vector2(.5f,.83f), new Vector2(700,50));
         message.alignment = TextAnchor.MiddleCenter;
 
-        MakeButton(canvas.transform, "FIRE", new Vector2(.88f,.20f), new Vector2(150,110), new Color(.82f,.18f,.12f,.9f), () => { if (gameStarted) assault.Shoot(cam); });
-        MakeButton(canvas.transform, "DASH", new Vector2(.72f,.18f), new Vector2(125,85), new Color(.12f,.42f,.78f,.9f), () => { if (gameStarted) assault.Dash(player, player.transform); });
-        MakeButton(canvas.transform, "PULSE", new Vector2(.88f,.38f), new Vector2(135,80), new Color(.55f,.25f,.75f,.9f), () => { if (gameStarted) assault.ThrowPulseGrenade(cam.transform); });
-        MakeButton(canvas.transform, "RELOAD", new Vector2(.72f,.37f), new Vector2(125,80), new Color(.22f,.30f,.35f,.9f), () => { if (gameStarted) assault.Reload(); });
+        MakeActionButton(canvas.transform, "FIRE", "bullet", new Vector2(.88f,.20f), 144f,
+            new Color(.78f,.18f,.14f,.88f), () => { if (gameStarted) assault.Shoot(cam); });
+        MakeActionButton(canvas.transform, "JUMP", "arrow-up", new Vector2(.72f,.20f), 104f,
+            new Color(.12f,.52f,.72f,.86f), () => { if (gameStarted) jumpRequested = true; });
+        MakeActionButton(canvas.transform, "DASH", "lightning", new Vector2(.73f,.40f), 104f,
+            new Color(.10f,.40f,.78f,.88f), () => { if (gameStarted) assault.Dash(player, player.transform); });
+        MakeActionButton(canvas.transform, "PULSE", "bomb", new Vector2(.89f,.42f), 112f,
+            new Color(.48f,.25f,.78f,.88f), () => { if (gameStarted) assault.ThrowPulseGrenade(cam.transform); });
+        MakeReloadButton(canvas.transform, new Vector2(.73f,.57f), () => { if (gameStarted) assault.Reload(); });
     }
 
     void BuildLandingScreen()
@@ -138,6 +145,118 @@ public class HeroStrikeBootstrap : MonoBehaviour
         TrainingBot.CombatActive = true;
         if (landingPanel != null) landingPanel.SetActive(false);
         verticalVelocity = -2f;
+    }
+
+
+    Sprite GetCircleButtonSprite()
+    {
+        if (circleButtonSprite != null) return circleButtonSprite;
+        const int size = 128;
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        texture.name = "HeroStrike Circular HUD Button";
+        texture.filterMode = FilterMode.Bilinear;
+        Vector2 center = new Vector2((size - 1) * .5f, (size - 1) * .5f);
+        float outer = size * .49f;
+        float inner = size * .445f;
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float d = Vector2.Distance(new Vector2(x, y), center);
+            float edge = 1f - Mathf.SmoothStep(outer - 1.5f, outer, d);
+            float ring = Mathf.Clamp01(Mathf.InverseLerp(inner - 1.5f, inner + 1.5f, d));
+            float alpha = edge * Mathf.Lerp(.72f, 1f, ring);
+            texture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+        }
+        texture.Apply();
+        circleButtonSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(.5f,.5f), size);
+        return circleButtonSprite;
+    }
+
+    void MakeActionButton(Transform parent, string title, string iconName, Vector2 anchor,
+        float diameter, Color tint, UnityEngine.Events.UnityAction action)
+    {
+        var obj = new GameObject(title + " Button");
+        obj.transform.SetParent(parent, false);
+        var background = obj.AddComponent<Image>();
+        background.sprite = GetCircleButtonSprite();
+        background.type = Image.Type.Simple;
+        background.color = tint;
+        background.raycastTarget = true;
+        var rect = obj.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = anchor;
+        rect.sizeDelta = new Vector2(diameter, diameter);
+
+        var outline = obj.AddComponent<Outline>();
+        outline.effectColor = new Color(.72f, .91f, 1f, .72f);
+        outline.effectDistance = new Vector2(2f, -2f);
+        outline.useGraphicAlpha = true;
+
+        var button = obj.AddComponent<Button>();
+        button.targetGraphic = background;
+        button.onClick.AddListener(action);
+        button.transition = Selectable.Transition.ColorTint;
+        ColorBlock colors = button.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(.82f,.94f,1f,1f);
+        colors.pressedColor = new Color(.58f,.72f,.84f,1f);
+        colors.selectedColor = Color.white;
+        colors.disabledColor = new Color(.35f,.38f,.42f,.55f);
+        colors.colorMultiplier = 1f;
+        colors.fadeDuration = .07f;
+        button.colors = colors;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+
+        var iconObject = new GameObject("Icon");
+        iconObject.transform.SetParent(obj.transform, false);
+        var icon = iconObject.AddComponent<Image>();
+        icon.sprite = Resources.Load<Sprite>("UI/Icons/" + iconName);
+        icon.preserveAspect = true;
+        icon.color = Color.white;
+        icon.raycastTarget = false;
+        var iconRect = iconObject.GetComponent<RectTransform>();
+        iconRect.anchorMin = new Vector2(.22f,.30f);
+        iconRect.anchorMax = new Vector2(.78f,.86f);
+        iconRect.offsetMin = iconRect.offsetMax = Vector2.zero;
+
+        var label = MakeText(obj.transform, title, Mathf.RoundToInt(diameter * .115f),
+            new Vector2(.5f,.13f), new Vector2(diameter * .82f, diameter * .24f));
+        label.alignment = TextAnchor.MiddleCenter;
+        label.fontStyle = FontStyle.Bold;
+        label.color = new Color(1f,1f,1f,.96f);
+        label.raycastTarget = false;
+    }
+
+    void MakeReloadButton(Transform parent, Vector2 anchor, UnityEngine.Events.UnityAction action)
+    {
+        var obj = new GameObject("Reload Button");
+        obj.transform.SetParent(parent, false);
+        var background = obj.AddComponent<Image>();
+        background.sprite = GetCircleButtonSprite();
+        background.color = new Color(.20f,.30f,.38f,.82f);
+        var rect = obj.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = anchor;
+        rect.sizeDelta = new Vector2(92f,92f);
+        var button = obj.AddComponent<Button>();
+        button.targetGraphic = background;
+        button.onClick.AddListener(action);
+        ColorBlock colors = button.colors;
+        colors.pressedColor = new Color(.55f,.72f,.82f,1f);
+        button.colors = colors;
+        var iconObject = new GameObject("Reload Icon");
+        iconObject.transform.SetParent(obj.transform, false);
+        var icon = iconObject.AddComponent<Image>();
+        icon.sprite = Resources.Load<Sprite>("UI/Icons/refresh");
+        icon.preserveAspect = true;
+        icon.color = Color.white;
+        icon.raycastTarget = false;
+        var ir = iconObject.GetComponent<RectTransform>();
+        ir.anchorMin = new Vector2(.25f,.30f);
+        ir.anchorMax = new Vector2(.75f,.80f);
+        ir.offsetMin = ir.offsetMax = Vector2.zero;
+        var label = MakeText(obj.transform, "RELOAD", 12, new Vector2(.5f,.12f), new Vector2(86,22));
+        label.alignment = TextAnchor.MiddleCenter;
+        label.fontStyle = FontStyle.Bold;
+        label.raycastTarget = false;
     }
 
     void MakeButton(Transform parent, string title, Vector2 anchor, Vector2 size, Color color, UnityEngine.Events.UnityAction action)
@@ -224,6 +343,12 @@ public class HeroStrikeBootstrap : MonoBehaviour
             verticalVelocity = -2f;
         else
             verticalVelocity += Physics.gravity.y * Time.deltaTime;
+
+        if (jumpRequested)
+        {
+            if (player.isGrounded) verticalVelocity = 7.2f;
+            jumpRequested = false;
+        }
 
         Vector3 velocity = move * 5.5f;
         velocity.y = verticalVelocity;
